@@ -48,6 +48,33 @@
   const greetingTextEl = document.getElementById('greetingText');
   const snowLevelText = document.getElementById('snowLevelText');
 
+  const countdownChip = document.getElementById('countdownChip');
+  const countdownText = document.getElementById('countdownText');
+  const windBtn = document.getElementById('windBtn');
+  const wishBtn = document.getElementById('wishBtn');
+  const wishModal = document.getElementById('wishModal');
+  const wishInput = document.getElementById('wishInput');
+  const launchWishBtn = document.getElementById('launchWishBtn');
+  const closeWishBtn = document.getElementById('closeWishBtn');
+  const snowDrawBtn = document.getElementById('snowDrawBtn');
+  const saveStoryBtn = document.getElementById('saveStoryBtn');
+  const customMsgInput = document.getElementById('customMsgInput');
+  const toggleQrBtn = document.getElementById('toggleQrBtn');
+  const qrBox = document.getElementById('qrBox');
+  const qrImg = document.getElementById('qrImg');
+  const downloadQrCardBtn = document.getElementById('downloadQrCardBtn');
+
+  // ---- Greeting Templates (?t=dost|oila|hamkasb or &m=custom) ----
+  const GREETING_TEMPLATES = {
+    dost: (hello) => `${hello} Do‘stim, yangi 2027-yilda senga mustahkam sog‘liq, cheksiz energiya va eng zo‘r g‘alabalar tilayman. Barcha rejalaring amalga oshsin!`,
+    oila: (hello) => `${hello} Xonadoningizga tinchlik, fayzu baraka va mustahkam sog‘liq tilayman. Yangi 2027-yil barcha yaqinlaringizga baxt va quvonch olib kelsin!`,
+    hamkasb: (hello) => `${hello} Yangi 2027-yilda ishlaringizga rivoj, ulkan muvaffaqiyatlar va yangi marralar tilayman. Hamkorligimiz doimo samarali bo‘lsin!`,
+    default: (hello) => `${hello} Yangi 2027-yilda sizga mustahkam sog‘liq, xotirjamlik va ulkan omad tilayman. Barcha ezgu orzularingiz ushalsin!`
+  };
+  const urlParamsAll = new URLSearchParams(window.location.search);
+  const activeTemplateKey = (urlParamsAll.get('t') || '').trim().toLowerCase();
+  const customMessageParam = (urlParamsAll.get('m') || '').trim();
+
   const musicBtn = document.getElementById('musicBtn');
   const musicOnIcon = document.getElementById('musicOnIcon');
   const musicOffIcon = document.getElementById('musicOffIcon');
@@ -431,12 +458,21 @@
       buttons: true,
       arms: true,
       scarf: true,
-      hat: 'tophat'       // 'none' | 'tophat' | 'beanie'
+      hat: 'tophat',      // 'none' | 'tophat' | 'beanie'
+      lantern: false,
+      pine: false
     },
     scarfColor: 'burgundy',
     hatSnowDust: 0,       // Falling snow collects on hat brim!
     shoulderDust: 0
   };
+
+  // Interactive snow drawing strokes, sky wish lanterns & opening sparkler ribbons
+  let snowDrawMode = false;
+  let snowDrawStrokes = []; // array of [{x, yOff}]
+  let activeStroke = null;
+  let wishLanterns = [];
+  let openingRibbons = [];
 
   // Active rolling snowball being dragged right now from the fallen snow
   let activeRoll = null; // { x, y, r, minR, maxR, rollAngle, stageIdx, pointerId, lastX, lastY }
@@ -703,6 +739,15 @@
     const py = e.clientY;
     const groundY = getGroundY(px);
 
+    // Draw/write directly into the snow when Qorga yozish mode is active
+    if (isBuilderOpen && snowDrawMode && py >= groundY - 12) {
+      activeStroke = [{ x: px, yOff: Math.max(4, py - groundY) }];
+      snowDrawStrokes.push(activeStroke);
+      spawnSnowPuff(px, py, 3, 0.5);
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+
     // Dragging existing snowman left/right along the meadow
     if (isBuilderOpen && snowman.balls.length === 3 && isPointOnSnowman(px, py)) {
       draggingSnowman = { pointerId: e.pointerId, offsetX: px - snowman.x };
@@ -725,6 +770,17 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (activeStroke) {
+      const groundY = getGroundY(e.clientX);
+      const yOff = Math.max(4, Math.min(H - groundY - 4, e.clientY - groundY));
+      const last = activeStroke[activeStroke.length - 1];
+      if (!last || Math.hypot(e.clientX - last.x, yOff - last.yOff) > 4) {
+        activeStroke.push({ x: e.clientX, yOff });
+        if (Math.random() < 0.4) spawnSnowPuff(e.clientX, groundY + yOff, 1, 0.35);
+      }
+      return;
+    }
+
     if (draggingSnowman && e.pointerId === draggingSnowman.pointerId) {
       snowman.x = Math.max(85, Math.min(W - 85, e.clientX - draggingSnowman.offsetX));
       recomputeBallTargets();
@@ -740,6 +796,10 @@
   });
 
   const endPointer = (e) => {
+    if (activeStroke) {
+      activeStroke = null;
+      return;
+    }
     if (draggingSnowman && e.pointerId === draggingSnowman.pointerId) {
       draggingSnowman = null;
       return;
@@ -1443,7 +1503,7 @@
       drawScarf(c, head.x, head.y + head.r * 0.72, head.r, now);
     }
 
-    // 6. Face & Headwear
+    // 6. Face, Headwear, Pine Sprig & Warm Glowing Lantern
     if (snowman.balls.length >= 3) {
       const head = snowman.balls[2];
       drawFace(c, head.x, head.y, head.r);
@@ -1452,6 +1512,89 @@
       } else if (snowman.deco.hat === 'beanie') {
         drawBeanie(c, head.x, head.y, head.r, snowman.hatSnowDust);
       }
+
+      // Fresh pine sprig accent tucked near hat/scarf
+      if (snowman.deco.pine) {
+        c.save();
+        c.translate(head.x + head.r * 0.62, head.y - head.r * 0.72);
+        c.rotate(0.42);
+        c.strokeStyle = '#4e3522';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(0, 8);
+        c.lineTo(0, -16);
+        c.stroke();
+        c.strokeStyle = '#2d6a4f';
+        c.lineWidth = 1.6;
+        for (let k = -14; k <= 2; k += 4) {
+          c.beginPath();
+          c.moveTo(0, k);
+          c.lineTo(-9, k - 5);
+          c.moveTo(0, k);
+          c.lineTo(9, k - 5);
+          c.stroke();
+        }
+        // Subtle red winter berries
+        c.fillStyle = '#c1272d';
+        [[-2, -2], [3, 0], [0, 3]].forEach(([bx, by]) => {
+          c.beginPath();
+          c.arc(bx, by, 2.2, 0, Math.PI * 2);
+          c.fill();
+        });
+        c.restore();
+      }
+    }
+
+    // Warm glowing lantern hanging from right hand (casts golden light on snow!)
+    if (snowman.balls.length >= 2 && snowman.deco.lantern) {
+      const torso = snowman.balls[1];
+      const lx = torso.x + torso.r * 1.66;
+      const ly = torso.y - torso.r * 0.42;
+      const flick = 0.88 + 0.12 * Math.sin(now * 0.008) + 0.05 * Math.cos(now * 0.017);
+
+      // Soft warm radial pool over snowman & fallen snow
+      c.save();
+      const pool = c.createRadialGradient(lx, ly + 12, 4, lx, ly + 18, torso.r * 3.1);
+      pool.addColorStop(0, `rgba(255, 208, 118, ${0.42 * flick})`);
+      pool.addColorStop(0.45, `rgba(255, 178, 76, ${0.14 * flick})`);
+      pool.addColorStop(1, 'rgba(255, 165, 60, 0)');
+      c.fillStyle = pool;
+      c.beginPath();
+      c.arc(lx, ly + 18, torso.r * 3.1, 0, Math.PI * 2);
+      c.fill();
+
+      // Lantern handle & iron frame
+      c.strokeStyle = '#2b241d';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(lx, ly - 10);
+      c.lineTo(lx, ly + 2);
+      c.stroke();
+
+      c.fillStyle = '#26201a';
+      c.beginPath();
+      c.moveTo(lx - 9, ly + 4);
+      c.lineTo(lx + 9, ly + 4);
+      c.lineTo(lx + 6, ly - 1);
+      c.lineTo(lx - 6, ly - 1);
+      c.closePath();
+      c.fill();
+
+      // Glowing glass chamber
+      const glass = c.createRadialGradient(lx, ly + 14, 1, lx, ly + 14, 11);
+      glass.addColorStop(0, '#fff7dc');
+      glass.addColorStop(0.55, '#ffc456');
+      glass.addColorStop(1, '#d97a16');
+      c.fillStyle = glass;
+      c.fillRect(lx - 6.5, ly + 4, 13, 18);
+
+      // Frame bars & base
+      c.strokeStyle = '#2b241d';
+      c.lineWidth = 1.5;
+      c.strokeRect(lx - 6.5, ly + 4, 13, 18);
+      c.fillStyle = '#26201a';
+      c.fillRect(lx - 8, ly + 22, 16, 4);
+      c.restore();
     }
 
     // 7. Subtle translucent ghost ring guiding where the next snowball will snap
@@ -1800,6 +1943,129 @@
     }
   }
 
+  // ---- Draw Embossed Writing / Doodles Carved Into Snow ----
+  function drawSnowStrokes(c) {
+    if (!snowDrawStrokes.length) return;
+    c.save();
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    snowDrawStrokes.forEach(stroke => {
+      if (stroke.length < 2) return;
+      // Inner blue carved groove shadow
+      c.strokeStyle = 'rgba(78, 102, 138, 0.52)';
+      c.lineWidth = 5.5;
+      c.beginPath();
+      stroke.forEach((pt, idx) => {
+        const y = getGroundY(pt.x) + pt.yOff;
+        if (idx === 0) c.moveTo(pt.x, y + 1.5);
+        else c.lineTo(pt.x, y + 1.5);
+      });
+      c.stroke();
+
+      // Bright pushed-up snow rim
+      c.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      c.lineWidth = 2.4;
+      c.beginPath();
+      stroke.forEach((pt, idx) => {
+        const y = getGroundY(pt.x) + pt.yOff;
+        if (idx === 0) c.moveTo(pt.x, y - 1);
+        else c.lineTo(pt.x, y - 1);
+      });
+      c.stroke();
+    });
+    c.restore();
+  }
+
+  // ---- Draw Rising Sky Wish Lanterns ----
+  function drawWishLanterns(c, dt, now) {
+    if (!wishLanterns.length) return;
+    wishLanterns = wishLanterns.filter(l => l.y > -120 && l.alpha > 0.02);
+    wishLanterns.forEach(l => {
+      l.y -= l.vy * dt;
+      l.x += Math.sin(now * 0.001 + l.phase) * 14 * dt;
+      if (l.y < H * 0.14) l.alpha = Math.max(0, l.alpha - dt * 0.35);
+
+      const scale = Math.max(0.45, Math.min(1, 0.48 + (l.y / H) * 0.58));
+      const rw = 26 * scale;
+      const rh = 34 * scale;
+      c.save();
+      c.globalAlpha = l.alpha;
+
+      // Soft warm halo
+      const halo = c.createRadialGradient(l.x, l.y, 2, l.x, l.y, rh * 1.9);
+      halo.addColorStop(0, 'rgba(255, 214, 128, 0.45)');
+      halo.addColorStop(1, 'rgba(255, 165, 65, 0)');
+      c.fillStyle = halo;
+      c.beginPath();
+      c.arc(l.x, l.y, rh * 1.9, 0, Math.PI * 2);
+      c.fill();
+
+      // Paper lantern silhouette
+      const lg = c.createLinearGradient(l.x, l.y - rh / 2, l.x, l.y + rh / 2);
+      lg.addColorStop(0, '#ffdfa0');
+      lg.addColorStop(0.65, '#ffaa44');
+      lg.addColorStop(1, '#cf5d1c');
+      c.fillStyle = lg;
+      c.beginPath();
+      c.moveTo(l.x - rw * 0.42, l.y - rh * 0.45);
+      c.quadraticCurveTo(l.x, l.y - rh * 0.62, l.x + rw * 0.42, l.y - rh * 0.45);
+      c.lineTo(l.x + rw * 0.3, l.y + rh * 0.42);
+      c.lineTo(l.x - rw * 0.3, l.y + rh * 0.42);
+      c.closePath();
+      c.fill();
+
+      // Bright candle base
+      c.fillStyle = '#fff9df';
+      c.beginPath();
+      c.arc(l.x, l.y + rh * 0.32, Math.max(2, 4 * scale), 0, Math.PI * 2);
+      c.fill();
+
+      // Wish text tag floating gracefully below lantern
+      if (l.text) {
+        c.font = `italic 500 ${Math.round(Math.max(12, 15 * scale))}px "Cormorant Garamond", Georgia, serif`;
+        c.textAlign = 'center';
+        c.fillStyle = `rgba(255, 240, 200, ${Math.min(1, l.alpha * 0.95)})`;
+        c.shadowColor = 'rgba(0,0,0,0.65)';
+        c.shadowBlur = 8;
+        c.fillText(l.text, l.x, l.y + rh * 0.42 + 18);
+      }
+      c.restore();
+    });
+  }
+
+  // ---- Draw Golden Sparkler Ribbons Rising from Gift Box to '2027' ----
+  function drawOpeningRibbons(c, dt) {
+    if (!openingRibbons.length) return;
+    openingRibbons = openingRibbons.filter(r => r.t < 1);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    openingRibbons.forEach(r => {
+      r.t = Math.min(1, r.t + dt * 1.15);
+      const u = 1 - Math.pow(1 - r.t, 2.2);
+      const inv = 1 - u;
+      const x = inv * inv * r.x0 + 2 * inv * u * r.cx + u * u * r.x1;
+      const y = inv * inv * r.y0 + 2 * inv * u * r.cy + u * u * r.y1;
+      r.trail.push([x, y]);
+      if (r.trail.length > 18) r.trail.shift();
+
+      const fade = 1 - r.t * 0.85;
+      c.strokeStyle = `rgba(255, 224, 150, ${fade * 0.72})`;
+      c.lineWidth = 2.2;
+      c.beginPath();
+      r.trail.forEach((pt, idx) => {
+        if (idx === 0) c.moveTo(pt[0], pt[1]);
+        else c.lineTo(pt[0], pt[1]);
+      });
+      c.stroke();
+
+      c.fillStyle = `rgba(255, 250, 232, ${fade})`;
+      c.beginPath();
+      c.arc(x, y, 3.2, 0, Math.PI * 2);
+      c.fill();
+    });
+    c.restore();
+  }
+
   // ---- Main Render Loop ----
   let lastTime = performance.now();
   function frame(now) {
@@ -1809,9 +2075,12 @@
     ctx.clearRect(0, 0, W, H);
 
     drawSkyTwinkles(ctx, now);
+    drawWishLanterns(ctx, dt, now);
     drawFireworks(ctx);
+    drawOpeningRibbons(ctx, dt);
     relaxPile();
     drawFallenSnowPile(ctx, now);
+    drawSnowStrokes(ctx);
     drawSnowman(ctx, now);
     drawActiveRoll(ctx);
     drawSnowflakesAndPuffs(ctx, dt, now);
@@ -1917,9 +2186,25 @@
     }
     setMusic(true);
 
-    // Elegant burst right above the box
+    // Elegant burst + golden sparkler ribbons curving up into '2027'
     const rect = giftBtn.getBoundingClientRect();
-    launchFirework(rect.left + rect.width / 2, rect.top + 30);
+    const gx = rect.left + rect.width / 2;
+    const gy = rect.top + 30;
+    launchFirework(gx, gy);
+    for (let k = 0; k < 5; k++) {
+      const targetX = W * (0.34 + k * 0.08);
+      const targetY = Math.max(120, H * 0.24);
+      openingRibbons.push({
+        x0: gx + (k - 2) * 14,
+        y0: gy,
+        cx: gx + (k - 2) * 95,
+        cy: H * 0.42 - k * 14,
+        x1: targetX,
+        y1: targetY,
+        t: -k * 0.06,
+        trail: []
+      });
+    }
 
     setTimeout(() => {
       introView.hidden = true;
@@ -1940,9 +2225,12 @@
         }
       }, 2400);
 
-      // Smooth typewriter greeting
+      // Smooth typewriter greeting supporting templates (?t=) & custom message (?m=)
       const hello = personName ? `Assalomu alaykum, ${personName}!` : 'Assalomu alaykum!';
-      const msg = `${hello} Yangi 2027-yilda sizga mustahkam sog‘liq, xotirjamlik va ulkan omad tilayman. Barcha ezgu orzularingiz ushalsin!`;
+      const tplFn = GREETING_TEMPLATES[activeTemplateKey] || GREETING_TEMPLATES.default;
+      const msg = customMessageParam
+        ? `${hello} ${customMessageParam}`
+        : tplFn(hello);
       let i = 0;
       const typer = setInterval(() => {
         greetingTextEl.textContent = msg.slice(0, ++i);
@@ -2005,10 +2293,12 @@
       buttons: true,
       arms: true,
       scarf: true,
-      hat: snowman.deco.hat === 'none' ? 'tophat' : snowman.deco.hat
+      hat: snowman.deco.hat === 'none' ? 'tophat' : snowman.deco.hat,
+      lantern: true,
+      pine: true
     };
     updateBuilderUI();
-    showToast('Qorbobo to‘liq bezatildi');
+    showToast('Qorbobo fonus va archa shoxi bilan bezatildi');
   });
 
   resetSnowmanBtn.addEventListener('click', () => {
@@ -2016,9 +2306,177 @@
     snowman.hatSnowDust = 0;
     snowman.x = W * 0.5;
     activeRoll = null;
+    snowDrawStrokes = [];
+    snowDrawMode = false;
+    if (snowDrawBtn) snowDrawBtn.classList.remove('active');
     updateBuilderUI();
     showToast('Yangi qorbobo yasash uchun qor ustida sudrang');
   });
+
+  if (snowDrawBtn) {
+    snowDrawBtn.addEventListener('click', () => {
+      snowDrawMode = !snowDrawMode;
+      snowDrawBtn.classList.toggle('active', snowDrawMode);
+      showToast(snowDrawMode ? 'Endi qor ustida yozing yoki chizing!' : 'Qorga yozish o‘chirildi');
+    });
+  }
+
+  // ---- Story (9:16 Vertical 1080x1920) PNG Snapshot Export ----
+  if (saveStoryBtn) {
+    saveStoryBtn.addEventListener('click', () => {
+      try {
+        const sw = 1080, sh = 1920;
+        const out = document.createElement('canvas');
+        out.width = sw;
+        out.height = sh;
+        const oc = out.getContext('2d');
+
+        if (bgImage.complete && bgImage.naturalWidth) {
+          const iw = bgImage.naturalWidth, ih = bgImage.naturalHeight;
+          const sc = Math.max(sw / iw, sh / ih);
+          const dw = iw * sc, dh = ih * sc;
+          oc.drawImage(bgImage, (sw - dw) * 0.5, (sh - dh) * 0.58, dw, dh);
+        } else {
+          oc.fillStyle = '#071020';
+          oc.fillRect(0, 0, sw, sh);
+        }
+
+        const vg = oc.createLinearGradient(0, 0, 0, sh);
+        vg.addColorStop(0, 'rgba(4,10,24,0.45)');
+        vg.addColorStop(0.5, 'rgba(5,12,26,0.12)');
+        vg.addColorStop(1, 'rgba(5,11,24,0.38)');
+        oc.fillStyle = vg;
+        oc.fillRect(0, 0, sw, sh);
+
+        // Draw live scene centered near bottom half
+        const sceneScale = Math.min(sw / Math.max(1, W), (sh * 0.65) / Math.max(1, H));
+        const dw = W * sceneScale, dh = H * sceneScale;
+        oc.drawImage(canvas, (sw - dw) * 0.5, sh - dh, dw, dh);
+
+        oc.textAlign = 'center';
+        oc.fillStyle = '#4de6e8';
+        oc.shadowColor = 'rgba(77,230,232,0.55)';
+        oc.shadowBlur = 28;
+        oc.font = '700 156px Georgia, serif';
+        oc.fillText('2027', sw / 2, 340);
+
+        oc.shadowColor = 'rgba(0,0,0,0.65)';
+        oc.shadowBlur = 18;
+        oc.fillStyle = '#f8f5ee';
+        oc.font = 'italic 600 58px Georgia, serif';
+        oc.fillText('Yangi yilingiz muborak!', sw / 2, 430);
+
+        oc.font = 'italic 500 38px Georgia, serif';
+        oc.fillStyle = '#f0ca7b';
+        oc.fillText(personName ? `${personName} uchun, Behruzdan` : 'Behruzdan', sw / 2, 505);
+
+        const a = document.createElement('a');
+        a.href = out.toDataURL('image/png');
+        a.download = 'yangi-yil-2027-story.png';
+        a.click();
+        showToast('Story (9:16) rasmi saqlandi!');
+      } catch {
+        showToast('Story rasmini saqlashda xatolik');
+      }
+    });
+  }
+
+  // ---- Winter Wind Ambience (Subtle Filtered Noise) ----
+  let windCtx = null, windNode = null, windGain = null, isWindOn = false;
+  function setWind(enabled) {
+    isWindOn = enabled;
+    if (windBtn) windBtn.setAttribute('aria-pressed', String(enabled));
+    try {
+      if (enabled) {
+        if (!windCtx) {
+          windCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const bufSize = windCtx.sampleRate * 3;
+          const buf = windCtx.createBuffer(1, bufSize, windCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < bufSize; i++) {
+            const white = Math.random() * 2 - 1;
+            last = (last + 0.02 * white) / 1.02;
+            data[i] = last * 2.8;
+          }
+          windNode = windCtx.createBufferSource();
+          windNode.buffer = buf;
+          windNode.loop = true;
+          const filter = windCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 340;
+          windGain = windCtx.createGain();
+          windGain.gain.value = 0.0;
+          windNode.connect(filter).connect(windGain).connect(windCtx.destination);
+          windNode.start();
+        }
+        if (windCtx.state === 'suspended') windCtx.resume().catch(() => {});
+        windGain.gain.setTargetAtTime(0.16, windCtx.currentTime, 0.35);
+      } else if (windGain && windCtx) {
+        windGain.gain.setTargetAtTime(0.0, windCtx.currentTime, 0.25);
+      }
+    } catch {}
+  }
+  if (windBtn) {
+    windBtn.addEventListener('click', () => setWind(!isWindOn));
+  }
+
+  // ---- Wish Sky Lantern Modal ----
+  if (wishBtn && wishModal) {
+    wishBtn.addEventListener('click', () => {
+      wishModal.hidden = false;
+      setTimeout(() => wishInput && wishInput.focus(), 60);
+    });
+    closeWishBtn.addEventListener('click', () => { wishModal.hidden = true; });
+    wishModal.addEventListener('click', (e) => {
+      if (e.target === wishModal) wishModal.hidden = true;
+    });
+    const sendWish = () => {
+      const txt = (wishInput.value || '').trim();
+      wishModal.hidden = true;
+      wishInput.value = '';
+      wishLanterns.push({
+        x: W * (0.28 + Math.random() * 0.44),
+        y: H - 90,
+        vy: 38 + Math.random() * 16,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 1,
+        text: txt || '2027 — baxt va omad!'
+      });
+      showToast('Tilagingiz yulduzli osmonga uchirildi!');
+    };
+    launchWishBtn.addEventListener('click', sendWish);
+    wishInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendWish();
+    });
+  }
+
+  // ---- Live New Year 2027 Countdown (hides automatically after midnight) ----
+  let midnightCelebrated = false;
+  function updateCountdown() {
+    if (!countdownChip || !countdownText) return;
+    const target = new Date('2027-01-01T00:00:00').getTime();
+    const diff = target - Date.now();
+    if (diff > 0) {
+      const hrs = Math.floor(diff / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      const pad = (n) => String(n).padStart(2, '0');
+      countdownText.textContent = `2027 ga: ${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+      countdownChip.hidden = false;
+    } else {
+      countdownChip.hidden = true;
+      if (!midnightCelebrated && diff > -60000) {
+        midnightCelebrated = true;
+        [0.2, 0.4, 0.55, 0.72, 0.85].forEach((xf, idx) => {
+          setTimeout(() => launchFirework(W * xf, H * (0.14 + (idx % 2) * 0.12)), idx * 180);
+        });
+        showToast('2027-yil muborak bo‘lsin!');
+      }
+    }
+  }
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
 
   // ---- Save Crisp Postcard PNG Snapshot ----
   saveSnapshotBtn.addEventListener('click', () => {
@@ -2083,11 +2541,20 @@
     }
   });
 
-  // ---- Share Personal Link Modal ----
+  // ---- Share Personal Link Modal (Templates + Custom Msg + QR Card) ----
+  let selectedTemplate = '';
   function buildShareUrl(name) {
     const base = window.location.href.split('?')[0].split('#')[0];
     const clean = name.trim();
-    return clean ? `${base}?${encodeURIComponent(clean)}` : base;
+    const custom = (customMsgInput && customMsgInput.value.trim()) || '';
+    if (!selectedTemplate && !custom) {
+      return clean ? `${base}?${encodeURIComponent(clean)}` : base;
+    }
+    const qs = new URLSearchParams();
+    if (clean) qs.set('ism', clean);
+    if (selectedTemplate) qs.set('t', selectedTemplate);
+    if (custom) qs.set('m', custom);
+    return `${base}?${qs.toString()}`;
   }
 
   function escapeHtml(str) {
@@ -2097,8 +2564,12 @@
   }
 
   function updateSharePreview() {
-    shareLinkPreview.textContent = buildShareUrl(recipientInput.value);
+    const url = buildShareUrl(recipientInput.value);
+    shareLinkPreview.textContent = url;
     copyFeedback.textContent = '';
+    if (qrBox && !qrBox.hidden && qrImg) {
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(url)}`;
+    }
   }
 
   shareBtn.addEventListener('click', () => {
@@ -2109,6 +2580,66 @@
   });
 
   recipientInput.addEventListener('input', updateSharePreview);
+  if (customMsgInput) customMsgInput.addEventListener('input', updateSharePreview);
+  document.querySelectorAll('.tpl-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedTemplate = btn.dataset.tpl || '';
+      document.querySelectorAll('.tpl-chip').forEach(x => x.classList.toggle('active', x === btn));
+      updateSharePreview();
+    });
+  });
+
+  if (toggleQrBtn && qrBox && qrImg) {
+    toggleQrBtn.addEventListener('click', () => {
+      qrBox.hidden = !qrBox.hidden;
+      if (!qrBox.hidden) updateSharePreview();
+    });
+  }
+
+  if (downloadQrCardBtn && qrImg) {
+    downloadQrCardBtn.addEventListener('click', () => {
+      try {
+        const cw = 640, ch = 820;
+        const c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, 0, ch);
+        bg.addColorStop(0, '#091428');
+        bg.addColorStop(1, '#122444');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, cw, ch);
+
+        g.textAlign = 'center';
+        g.fillStyle = '#f0ca7b';
+        g.font = '700 84px Georgia, serif';
+        g.fillText('2027', cw / 2, 130);
+        const nm = recipientInput.value.trim();
+        g.fillStyle = '#f8f5ee';
+        g.font = 'italic 600 34px Georgia, serif';
+        g.fillText(nm ? `${nm}, sizga sovg‘a bor` : 'Sizga sovg‘a bor', cw / 2, 195);
+
+        g.fillStyle = '#ffffff';
+        g.fillRect(cw / 2 - 150, 250, 300, 300);
+        g.drawImage(qrImg, cw / 2 - 134, 266, 268, 268);
+
+        g.fillStyle = 'rgba(235,240,248,0.82)';
+        g.font = '500 22px system-ui, sans-serif';
+        g.fillText('Kamerani yo‘naltirib oching', cw / 2, 615);
+        g.fillStyle = '#f0ca7b';
+        g.font = 'italic 500 28px Georgia, serif';
+        g.fillText('Behruzdan', cw / 2, 700);
+
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = `yangi-yil-2027-qr${nm ? '-' + nm.toLowerCase() : ''}.png`;
+        a.click();
+        showToast('QR karta saqlandi!');
+      } catch {
+        showToast('QR kartani saqlab bo‘lmadi — QR rasmni bosing');
+      }
+    });
+  }
+
   closeShareBtn.addEventListener('click', () => { shareModal.hidden = true; });
   shareModal.addEventListener('click', (e) => {
     if (e.target === shareModal) shareModal.hidden = true;
@@ -2152,7 +2683,8 @@
   // Escape closes modals / builder
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!shareModal.hidden) shareModal.hidden = true;
+      if (wishModal && !wishModal.hidden) wishModal.hidden = true;
+      else if (!shareModal.hidden) shareModal.hidden = true;
       else if (isBuilderOpen) closeBuilder();
     }
   });
