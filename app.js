@@ -5,12 +5,38 @@
 (() => {
   'use strict';
 
-  // ---- URL Personalization (?ism=Ozod) ----
-  const params = new URLSearchParams(window.location.search);
-  const personName = (params.get('ism') || '').trim();
+  // ---- URL Personalization (?Bekjahon, ?ism=Bekjahon, or #Bekjahon) ----
+  function parsePersonName() {
+    const rawSearch = window.location.search.replace(/^\?/, '').trim();
+    if (rawSearch) {
+      const params = new URLSearchParams(window.location.search);
+      const fromParam = (params.get('ism') || '').trim();
+      if (fromParam) return fromParam;
+      // Short compact format: ?Bekjahon (when there's no "=" key-value pair)
+      if (!rawSearch.includes('=')) {
+        try {
+          return decodeURIComponent(rawSearch.replace(/\+/g, ' ')).trim();
+        } catch {
+          return rawSearch.trim();
+        }
+      }
+    }
+    const rawHash = window.location.hash.replace(/^#/, '').trim();
+    if (rawHash) {
+      try {
+        return decodeURIComponent(rawHash.replace(/\+/g, ' ')).trim();
+      } catch {
+        return rawHash.trim();
+      }
+    }
+    return '';
+  }
+
+  const personName = parsePersonName();
   const introTitleEl = document.getElementById('introTitle');
   if (personName) {
     introTitleEl.textContent = `${personName}, sizga sovg‘a bor`;
+    document.title = `${personName} — Yangi yil 2027 sovg‘asi`;
   }
 
   // ---- DOM Elements ----
@@ -30,6 +56,7 @@
   const shareModal = document.getElementById('shareModal');
   const recipientInput = document.getElementById('recipientInput');
   const shareLinkPreview = document.getElementById('shareLinkPreview');
+  const copyRichBtn = document.getElementById('copyRichBtn');
   const copyLinkBtn = document.getElementById('copyLinkBtn');
   const closeShareBtn = document.getElementById('closeShareBtn');
   const copyFeedback = document.getElementById('copyFeedback');
@@ -1637,7 +1664,13 @@
   function buildShareUrl(name) {
     const base = window.location.href.split('?')[0].split('#')[0];
     const clean = name.trim();
-    return clean ? `${base}?ism=${encodeURIComponent(clean)}` : base;
+    return clean ? `${base}?${encodeURIComponent(clean)}` : base;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
   }
 
   function updateSharePreview() {
@@ -1658,11 +1691,36 @@
     if (e.target === shareModal) shareModal.hidden = true;
   });
 
+  copyRichBtn.addEventListener('click', async () => {
+    const name = recipientInput.value.trim();
+    const url = buildShareUrl(name);
+    const label = name
+      ? `${name}, sizga Yangi yil 2027 sovg‘asi bor — ochish uchun bosing`
+      : 'Sizga Yangi yil 2027 sovg‘asi bor — ochish uchun bosing';
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        const html = `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`;
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([`${label}\n${url}`], { type: 'text/plain' })
+          })
+        ]);
+        copyFeedback.textContent = 'Matnli havola nusxalandi! Telegramga Ctrl+V qiling.';
+        return;
+      }
+      await navigator.clipboard.writeText(`${label}\n${url}`);
+      copyFeedback.textContent = 'Matn va havola nusxalandi!';
+    } catch {
+      copyFeedback.textContent = 'Nusxalashda xatolik — havolani qo‘lda belgilang';
+    }
+  });
+
   copyLinkBtn.addEventListener('click', async () => {
     const url = buildShareUrl(recipientInput.value);
     try {
       await navigator.clipboard.writeText(url);
-      copyFeedback.textContent = 'Havola nusxalandi!';
+      copyFeedback.textContent = 'Qisqa havola nusxalandi!';
     } catch {
       copyFeedback.textContent = 'Havolani qo‘lda belgilab nusxalang';
     }
