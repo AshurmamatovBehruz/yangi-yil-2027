@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081224">
+<title>Yangi yil 2027 — Sizga sovg‘a bor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Photorealistic Winter Background Layer -->
+<div class="bg-photo" aria-hidden="true"></div>
+<div class="bg-vignette" aria-hidden="true"></div>
+
+<!-- Main Interactive Canvas (stars, sparkles, snow, fireworks, snowbank & snowman) -->
+<canvas id="sceneCanvas" aria-label="Qishki manzara va interaktiv qorbobo maydoni"></canvas>
+
+<!-- Top-Right Minimal Controls -->
+<header class="top-bar">
+  <button id="snowInfoChip" class="glass-pill snow-chip" type="button" title="Yerga tushgan qor qalinligi" aria-live="polite">
+    <span class="dot"></span>
+    <span id="snowLevelText">Qor: yig‘ilmoqda</span>
+  </button>
+
+  <div class="top-actions">
+    <button id="shareBtn" class="icon-btn" type="button" aria-label="Ism bilan havola yaratish" title="Shaxsiy havola yaratish">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+        <polyline points="16 6 12 2 8 6"/>
+        <line x1="12" y1="2" x2="12" y2="15"/>
+      </svg>
+    </button>
+    <button id="musicBtn" class="icon-btn" type="button" aria-label="Musiqani yoqish yoki o‘chirish" aria-pressed="false" title="Musiqa">
+      <svg id="musicOnIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+      <svg id="musicOffIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+        <line x1="3" y1="3" x2="21" y2="21"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<!-- Scene A: Gift Box Intro -->
+<main id="introView" class="stage stage-intro">
+  <div class="intro-header">
+    <span class="eyebrow">2027 • Qishki tabrik</span>
+    <h1 id="introTitle">Sizga sovg‘a bor</h1>
+  </div>
+
+  <button id="giftBtn" class="gift-box" type="button" aria-label="Sovg‘ani ochish">
+    <span class="gift-glow" aria-hidden="true"></span>
+    <svg class="gift-svg" viewBox="0 0 220 210" width="210" height="200" aria-hidden="true">
+      <defs>
+        <linearGradient id="boxFront" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#9e262e"/>
+          <stop offset="48%" stop-color="#7c1921"/>
+          <stop offset="100%" stop-color="#510e15"/>
+        </linearGradient>
+        <linearGradient id="boxSide" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#6d141b"/>
+          <stop offset="100%" stop-color="#3c0a0f"/>
+        </linearGradient>
+        <linearGradient id="lidTop" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#b8323b"/>
+          <stop offset="60%" stop-color="#8b1e27"/>
+          <stop offset="100%" stop-color="#641219"/>
+        </linearGradient>
+        <linearGradient id="goldRibbon" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fff0c4"/>
+          <stop offset="30%" stop-color="#e9c16c"/>
+          <stop offset="65%" stop-color="#c49234"/>
+          <stop offset="100%" stop-color="#8d6219"/>
+        </linearGradient>
+        <linearGradient id="goldRibbonDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#d8ad54"/>
+          <stop offset="100%" stop-color="#7a5314"/>
+        </linearGradient>
+        <radialGradient id="boxShadow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(3,9,22,0.72)"/>
+          <stop offset="65%" stop-color="rgba(3,9,22,0.28)"/>
+          <stop offset="100%" stop-color="rgba(3,9,22,0)"/>
+        </radialGradient>
+        <filter id="softDrop" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="-4" dy="8" stdDeviation="6" flood-color="#050c1a" flood-opacity="0.55"/>
+        </filter>
+      </defs>
+
+      <!-- Ground Contact Shadow (angled lower-left from upper-right moon) -->
+      <ellipse cx="104" cy="186" rx="84" ry="15" fill="url(#boxShadow)"/>
+
+      <!-- Box Body -->
+      <g class="gift-body" filter="url(#softDrop)">
+        <!-- Left Face (3/4 perspective, shadow side) -->
+        <path d="M36 92 L110 112 L110 182 L36 158 Z" fill="url(#boxSide)"/>
+        <!-- Right Face (moonlit side) -->
+        <path d="M110 112 L184 92 L184 158 L110 182 Z" fill="url(#boxFront)"/>
+        <!-- Subtle top lip AO shadow under lid -->
+        <path d="M36 92 L110 112 L184 92 L184 103 L110 123 L36 103 Z" fill="rgba(10,4,10,0.38)"/>
+        <!-- Vertical Gold Ribbons on faces -->
+        <path d="M66 100 L82 104 L82 173 L66 168 Z" fill="url(#goldRibbonDark)"/>
+        <path d="M138 104 L154 100 L154 168 L138 173 Z" fill="url(#goldRibbon)"/>
+        <!-- Specular rim highlight on right corner -->
+        <path d="M110 112 L110 182" stroke="rgba(255,220,210,0.22)" stroke-width="1"/>
+      </g>
+
+      <!-- Lid + Bow (lifts away smoothly on open) -->
+      <g class="gift-lid">
+        <!-- Lid Left -->
+        <path d="M27 72 L110 94 L110 114 L27 92 Z" fill="#5e1118"/>
+        <!-- Lid Right -->
+        <path d="M110 94 L193 72 L193 92 L110 114 Z" fill="#922129"/>
+        <!-- Lid Top Diamond -->
+        <path d="M27 72 L110 50 L193 72 L110 94 Z" fill="url(#lidTop)"/>
+        <!-- Edge highlight -->
+        <path d="M110 50 L193 72 L110 94" fill="none" stroke="rgba(255,235,215,0.28)" stroke-width="1.2"/>
+        <!-- Ribbons on Lid Sides -->
+        <path d="M62 81 L80 86 L80 106 L62 101 Z" fill="url(#goldRibbonDark)"/>
+        <path d="M140 86 L158 81 L158 101 L140 106 Z" fill="url(#goldRibbon)"/>
+        <!-- Crossed Ribbons on Lid Top -->
+        <path d="M62 81 L145 59 L160 63 L80 86 Z" fill="url(#goldRibbon)"/>
+        <path d="M75 59 L158 81 L140 86 L60 63 Z" fill="url(#goldRibbon)"/>
+
+        <!-- Satin Gold Bow -->
+        <g transform="translate(110,66)">
+          <!-- Tails -->
+          <path d="M-4 3 Q-22 14 -34 26 L-24 28 Q-12 16 -2 7 Z" fill="url(#goldRibbonDark)"/>
+          <path d="M4 3 Q22 16 32 28 L22 29 Q12 16 2 7 Z" fill="url(#goldRibbon)"/>
+          <!-- Back loops -->
+          <path d="M-2 0 C-26 -28 -52 -16 -46 2 C-40 18 -14 12 -2 2 Z" fill="url(#goldRibbonDark)"/>
+          <path d="M2 0 C26 -28 52 -16 46 2 C40 18 14 12 2 2 Z" fill="url(#goldRibbon)"/>
+          <!-- Inner loop shadows -->
+          <path d="M-6 0 C-22 -16 -36 -10 -32 0 C-28 8 -14 6 -6 1 Z" fill="rgba(75,45,6,0.45)"/>
+          <path d="M6 0 C22 -16 36 -10 32 0 C28 8 14 6 6 1 Z" fill="rgba(75,45,6,0.38)"/>
+          <!-- Center knot -->
+          <ellipse cx="0" cy="1" rx="11" ry="8" fill="url(#goldRibbon)" stroke="rgba(255,244,210,0.45)" stroke-width="0.8"/>
+        </g>
+      </g>
+    </svg>
+  </button>
+
+  <p class="intro-hint">Ochish uchun sovg‘ani bosing</p>
+</main>
+
+<!-- Scene B: Greeting Overlay -->
+<main id="greetingView" class="stage stage-greeting" hidden>
+  <div class="greeting-card">
+    <div class="year-badge">2027</div>
+    <h1 class="greeting-heading">Yangi yilingiz muborak bo‘lsin!</h1>
+    <p id="greetingText" class="greeting-message"></p>
+    <div class="signature">— Behruzdan</div>
+  </div>
+</main>
+
+<!-- Floating Bottom Entry Button for Snowman Builder -->
+<div class="builder-launcher" id="builderLauncher">
+  <button id="toggleBuilderBtn" class="glass-cta" type="button">
+    <span class="cta-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="16.5" r="4.5"/>
+        <circle cx="12" cy="8.5" r="3"/>
+        <path d="M9.5 6h5"/>
+        <path d="M10.5 6V3.5h3V6"/>
+      </svg>
+    </span>
+    <span id="toggleBuilderLabel">Qorbobo yasash</span>
+  </button>
+</div>
+
+<!-- Snowman Builder Floating Panel -->
+<aside id="builderPanel" class="builder-panel" aria-label="Qorbobo yasash paneli" hidden>
+  <div class="panel-header">
+    <div class="step-info">
+      <span id="stepBadge" class="step-badge">1 / 3</span>
+      <span id="stepPrompt" class="step-prompt">Pastdagi qor ustida sudrab pastki shar yasang</span>
+    </div>
+    <button id="closeBuilderBtn" class="panel-close" type="button" aria-label="Panelni yopish">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="6" y1="6" x2="18" y2="18"/>
+        <line x1="18" y1="6" x2="6" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Building Progress Bar (Stages 1-3) -->
+  <div id="rollControls" class="roll-controls">
+    <div class="ball-meter">
+      <div class="meter-track"><div id="meterFill" class="meter-fill"></div></div>
+      <span id="meterLabel" class="meter-label">0%</span>
+    </div>
+    <button id="quickScoopBtn" class="sub-btn" type="button" title="Qorni yig‘ib shar yasash">
+      Qor yig‘ish
+    </button>
+  </div>
+
+  <!-- Decoration Controls (Stage 4: after 3 balls stacked) -->
+  <div id="decoControls" class="deco-controls" hidden>
+    <div class="deco-grid">
+      <button class="deco-chip active" data-deco="eyes" type="button">Ko‘zlar</button>
+      <button class="deco-chip active" data-deco="carrot" type="button">Sabzi burun</button>
+      <button class="deco-chip active" data-deco="buttons" type="button">Tugmalar</button>
+      <button class="deco-chip active" data-deco="arms" type="button">Qo‘llar</button>
+      <button class="deco-chip active" data-deco="scarf" type="button">Sharf</button>
+      <button class="deco-chip" data-deco="hat" data-cycle="hat" type="button" id="hatChip">Shlyapa</button>
+    </div>
+
+    <div class="deco-options-row">
+      <div class="swatch-group" aria-label="Sharf rangi">
+        <span class="swatch-label">Sharf:</span>
+        <button class="swatch active" data-scarf-color="burgundy" type="button" style="--c:#8d1f2b" aria-label="To‘q qizil"></button>
+        <button class="swatch" data-scarf-color="pine" type="button" style="--c:#1e513e" aria-label="Archa yashil"></button>
+        <button class="swatch" data-scarf-color="navy" type="button" style="--c:#29466f" aria-label="Tungi ko‘k"></button>
+        <button class="swatch" data-scarf-color="cream" type="button" style="--c:#d6c7ac" aria-label="Issiq krem"></button>
+      </div>
+
+      <div class="panel-actions">
+        <button id="dressAllBtn" class="sub-btn" type="button">To‘liq bezash</button>
+        <button id="saveSnapshotBtn" class="sub-btn accent" type="button">Rasm saqlash</button>
+        <button id="resetSnowmanBtn" class="sub-btn ghost" type="button">Qayta</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Share Link Modal -->
+<div id="shareModal" class="modal-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <h2 id="shareModalTitle">Shaxsiy tabrik havolasi</h2>
+    <p class="modal-desc">Do‘stingiz yoki yaqiningiz ismini kiriting — havola ochilganda tabrik uning nomi bilan chiqadi.</p>
+    <div class="modal-field">
+      <input id="recipientInput" type="text" maxlength="32" placeholder="Masalan: Ozod" autocomplete="off">
+    </div>
+    <div class="modal-preview" id="shareLinkPreview"></div>
+    <div class="modal-buttons">
+      <button id="copyLinkBtn" class="sub-btn accent" type="button">Havolani nusxalash</button>
+      <button id="closeShareBtn" class="sub-btn ghost" type="button">Yopish</button>
+    </div>
+    <div id="copyFeedback" class="copy-feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- Soft Toast -->
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
