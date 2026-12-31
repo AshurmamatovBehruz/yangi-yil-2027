@@ -712,6 +712,7 @@ body.builder-open .builder-launcher {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 .copy-feedback {
