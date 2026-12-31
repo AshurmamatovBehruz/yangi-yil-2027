@@ -168,12 +168,17 @@
 <!-- Scene B: Greeting Overlay -->
 <main id="greetingView" class="stage stage-greeting" hidden>
   <div class="greeting-card">
-    <div class="year-badge">2027</div>
+    <div class="fourier-wrap">
+      <canvas id="fourierCanvas" class="fourier-canvas" aria-label="2027"></canvas>
+    </div>
     <h1 class="greeting-heading">Yangi yilingiz muborak bo‘lsin!</h1>
     <p id="greetingText" class="greeting-message"></p>
     <div class="signature">— Behruzdan</div>
   </div>
 </main>
+
+<!-- Background music extracted from user video -->
+<audio id="bgMusic" src="music.m4a" loop preload="auto"></audio>
 
 <!-- Floating Bottom Entry Button for Snowman Builder -->
 <div class="builder-launcher" id="builderLauncher">
@@ -266,6 +271,7 @@
 <!-- Soft Toast -->
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="fourier-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
