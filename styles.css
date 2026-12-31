@@ -74,9 +74,21 @@ html, body {
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   padding: calc(env(safe-area-inset-top) + 14px) 18px 12px;
   pointer-events: none;
+}
+
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.countdown-chip .dot.gold {
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(240, 202, 123, 0.85);
 }
 
 .top-bar > * {
@@ -359,17 +371,73 @@ body.builder-open .signature {
   display: none;
 }
 
-/* Bottom Snowman Builder CTA */
-.builder-launcher {
+/* Bottom Launchers (Wish Lantern + Snowman Builder) */
+.bottom-launchers {
   position: fixed;
+  left: 18px;
   right: 18px;
   bottom: calc(env(safe-area-inset-bottom) + 18px);
   z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-body.builder-open .builder-launcher {
+.bottom-launchers > * {
+  pointer-events: auto;
+}
+
+body.builder-open .bottom-launchers {
   display: none;
+}
+
+.glass-cta.secondary {
+  border-color: rgba(255, 248, 232, 0.2);
+  background: rgba(10, 20, 38, 0.56);
+}
+
+.template-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tpl-chip {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tpl-chip.active {
+  background: rgba(240, 202, 123, 0.18);
+  border-color: rgba(240, 202, 123, 0.58);
+  color: var(--gold-bright);
+}
+
+.qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.qr-box img {
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 6px;
 }
 
 .glass-cta {
@@ -772,18 +840,20 @@ body.builder-open .builder-launcher {
     white-space: normal;
   }
 
-  .builder-launcher {
-    right: 50%;
-    transform: translateX(50%);
+  .bottom-launchers {
+    left: 12px;
+    right: 12px;
+    justify-content: center;
   }
 
-  body.builder-open .builder-launcher {
-    transform: translate(50%, 10px);
+  .glass-cta {
+    padding: 10px 14px;
+    font-size: 12.5px;
   }
 
-  .snow-chip {
-    padding: 7px 11px;
-    font-size: 11.5px;
+  .countdown-chip {
+    padding: 6px 10px;
+    font-size: 11px;
   }
 
   body.builder-open .stage-greeting {
