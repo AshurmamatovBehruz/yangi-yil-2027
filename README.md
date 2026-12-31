@@ -5,7 +5,8 @@
 ## Xususiyatlar
 - **Realistik qishki fon** (`bg-winter.jpg`): oydin tungi qarag‘ayzor, nafis iliq chiroqlar va qorli maydon.
 - **Sovg‘a ochish animatsiyasi** va klassik iliq ohangli musiqa (`Web Audio API`).
-- **Shaxsiy havola**: URL ga `?ism=Ozod` qo‘shilsa, tabrik shu ism bilan chiqadi.
+- **Shaxsiy havola**: URL ga `?Bekjahon` (yoki `?ism=Bekjahon` / `#Bekjahon`) qo‘shilsa, tabrik shu ism bilan chiqadi.
+- **Telegram/WhatsApp preview karta**: `Open Graph` meta teglari qo‘shilgan — havola yuborilganda chiroyli qishki rasm va sarlavha bilan ko‘rinadi.
 - **Yog‘gan qordan Qorbobo yasash**:
   - Pastdagi qor ustida sudrab (yoki «Qor yig‘ish» tugmasi bilan) 3 ta shar yasang va ustma-ust qo‘ying.
   - Ko‘zlar, sabzi burun, tugmalar, novda qo‘llar, sharf (4 xil rang) va bosh kiyim (shlyapa / qalpoq) tanlang.
