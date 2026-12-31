@@ -51,6 +51,9 @@
   const musicBtn = document.getElementById('musicBtn');
   const musicOnIcon = document.getElementById('musicOnIcon');
   const musicOffIcon = document.getElementById('musicOffIcon');
+  const bgMusic = document.getElementById('bgMusic');
+  const fourierCanvas = document.getElementById('fourierCanvas');
+  const fCtx = fourierCanvas ? fourierCanvas.getContext('2d') : null;
 
   const shareBtn = document.getElementById('shareBtn');
   const shareModal = document.getElementById('shareModal');
@@ -111,13 +114,15 @@
         // Gentle natural drift undulations across the foreground meadow
         const t = i / (cols - 1);
         const drift =
-          Math.sin(t * Math.PI * 2.2 - 0.5) * 9 +
-          Math.sin(t * Math.PI * 5.0 + 1.1) * 3.5;
+          Math.sin(t * Math.PI * 2.2 - 0.5) * 10 +
+          Math.sin(t * Math.PI * 5.0 + 1.1) * 4 +
+          Math.sin(t * Math.PI * 11.0 + 0.3) * 1.8;
         next[i] = Math.max(112, startDepth + drift);
       }
     }
     pile = next;
     targetPileMax = Math.round(Math.max(175, Math.min(240, H * 0.28)));
+    seedSurfaceFlakes();
   }
 
   function resize() {
@@ -138,6 +143,7 @@
       snowman.x = Math.max(85, Math.min(W - 85, snowman.x * (W / Math.max(1, oldW))));
     }
     recomputeBallTargets();
+    if (typeof resizeFourier === 'function') resizeFourier();
   }
 
   // ---- Offscreen Procedural Packed-Snow Texture (for photorealistic snowballs) ----
@@ -221,24 +227,132 @@
     speed: 0.8 + Math.random() * 1.4
   }));
 
-  // ---- Realistic Multi-layer Snowfall ----
-  const FLAKES_COUNT = 195;
+  // ---- Pre-rendered 6-Pointed Crystalline Snowflake Sprites ----
+  const flakeSprites = [];
+  function createFlakeSprites() {
+    for (let v = 0; v < 4; v++) {
+      const sz = 44;
+      const fc = document.createElement('canvas');
+      fc.width = sz;
+      fc.height = sz;
+      const g = fc.getContext('2d');
+      g.translate(sz / 2, sz / 2);
+
+      // Soft icy glow backing
+      const bg = g.createRadialGradient(0, 0, 0, 0, 0, sz * 0.45);
+      bg.addColorStop(0, 'rgba(255,255,255,0.45)');
+      bg.addColorStop(0.5, 'rgba(220,236,255,0.14)');
+      bg.addColorStop(1, 'rgba(220,236,255,0)');
+      g.fillStyle = bg;
+      g.beginPath();
+      g.arc(0, 0, sz * 0.45, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = 'rgba(248,252,255,0.96)';
+      g.lineCap = 'round';
+      const armLen = 14 + (v % 2) * 2.2;
+      const barbPos1 = 0.42 + (v * 0.04);
+      const barbPos2 = 0.72;
+      const barbAngle = 0.56 + (v % 3) * 0.08;
+
+      for (let a = 0; a < 6; a++) {
+        g.save();
+        g.rotate((a * Math.PI) / 3);
+        // Main spine
+        g.lineWidth = v === 2 ? 1.7 : 1.35;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(0, -armLen);
+        g.stroke();
+
+        // Inner pair of feathery crystal branches
+        const y1 = -armLen * barbPos1;
+        const b1 = armLen * (0.34 - (v % 2) * 0.05);
+        g.lineWidth = 1.05;
+        g.beginPath();
+        g.moveTo(0, y1);
+        g.lineTo(-Math.sin(barbAngle) * b1, y1 - Math.cos(barbAngle) * b1);
+        g.moveTo(0, y1);
+        g.lineTo(Math.sin(barbAngle) * b1, y1 - Math.cos(barbAngle) * b1);
+        g.stroke();
+
+        // Outer pair of delicate crystal branches
+        const y2 = -armLen * barbPos2;
+        const b2 = armLen * 0.22;
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(0, y2);
+        g.lineTo(-Math.sin(barbAngle) * b2, y2 - Math.cos(barbAngle) * b2);
+        g.moveTo(0, y2);
+        g.lineTo(Math.sin(barbAngle) * b2, y2 - Math.cos(barbAngle) * b2);
+        g.stroke();
+
+        if (v === 1 || v === 3) {
+          // Tiny hexagonal plate facet near center
+          g.lineWidth = 0.85;
+          g.beginPath();
+          g.moveTo(-2.8, -3.2);
+          g.lineTo(2.8, -3.2);
+          g.stroke();
+        }
+        g.restore();
+      }
+      // Crisp bright star core
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(0, 0, 1.5, 0, Math.PI * 2);
+      g.fill();
+      flakeSprites.push(fc);
+    }
+  }
+  createFlakeSprites();
+
+  // ---- Visible Landed Snowflakes & Fluffy Powder Clumps on the Ground ----
+  let surfaceFlakes = [];
+  function seedSurfaceFlakes() {
+    surfaceFlakes = [];
+    const target = Math.min(220, Math.max(110, Math.round(W * 0.16)));
+    for (let i = 0; i < target; i++) {
+      const px = Math.random() * W;
+      surfaceFlakes.push({
+        x: px,
+        depthOff: Math.pow(Math.random(), 1.45) * 68, // concentrated near fresh crest
+        size: 1.8 + Math.random() * 5.2,
+        sprite: Math.floor(Math.random() * 4),
+        isCrystal: Math.random() < 0.48,
+        rot: Math.random() * Math.PI * 2,
+        alpha: 0.42 + Math.random() * 0.52,
+        twinklePhase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  // ---- Realistic Multi-layer Snowfall (Crystals + Powder + Bokeh) ----
+  const FLAKES_COUNT = 210;
   const snowflakes = Array.from({ length: FLAKES_COUNT }, (_, idx) => {
-    const depth = idx < 85 ? Math.random() * 0.35 : (idx < 160 ? 0.35 + Math.random() * 0.4 : 0.75 + Math.random() * 0.25);
+    const depth = idx < 80 ? Math.random() * 0.35 : (idx < 170 ? 0.35 + Math.random() * 0.4 : 0.75 + Math.random() * 0.25);
     return makeFlake(depth, Math.random() * window.innerHeight);
   });
 
   function makeFlake(depth, startY) {
+    const kindRand = Math.random();
+    const kind = depth > 0.78 && kindRand < 0.55
+      ? 'bokeh'
+      : (depth > 0.32 && kindRand < 0.62 ? 'crystal' : 'powder');
     return {
       x: Math.random() * (W || 1200),
-      y: startY !== undefined ? startY : (-8 - Math.random() * 35),
-      r: 0.9 + depth * 3.1,
-      vy: 24 + depth * 64,
+      y: startY !== undefined ? startY : (-10 - Math.random() * 38),
+      r: kind === 'crystal' ? (4.8 + depth * 5.6) : (1.0 + depth * 3.0),
+      vy: 22 + depth * 60,
       vx: (Math.random() - 0.5) * 14,
-      swayAmp: 6 + depth * 18,
+      swayAmp: 7 + depth * 18,
       swayFreq: 0.55 + Math.random() * 0.85,
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.38 + depth * 0.52,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 1.4,
+      sprite: Math.floor(Math.random() * 4),
+      kind,
+      alpha: 0.45 + depth * 0.5,
       depth
     };
   }
@@ -494,10 +608,14 @@
       // Physically rotate texture as ball rolls horizontally across the snow!
       activeRoll.rollAngle += dx / Math.max(12, activeRoll.r);
 
-      // Literally scoop fallen snow from the pile beneath the rolling ball!
-      const scooped = scoopSnow(activeRoll.x, Math.max(20, activeRoll.r * 0.95), dist * 0.22);
+      // Literally scoop fallen snow & resting snowflake crystals beneath the rolling ball!
+      const scoopW = Math.max(22, activeRoll.r * 0.98);
+      const scooped = scoopSnow(activeRoll.x, scoopW, dist * 0.22);
       const gain = dist * 0.14 + scooped * 0.11;
       activeRoll.r = Math.min(activeRoll.maxR, activeRoll.r + gain);
+
+      // Remove surface snowflakes from the carved trench as they roll into the snowball!
+      surfaceFlakes = surfaceFlakes.filter(sf => !(Math.abs(sf.x - activeRoll.x) < scoopW * 0.8 && sf.depthOff < 24));
 
       if (Math.random() < 0.65) {
         spawnSnowPuff(activeRoll.x - Math.sign(dx) * activeRoll.r * 0.4, groundY, 2, 0.7);
@@ -663,11 +781,40 @@
     }
   }
 
+  // Seamless tiled snow powder pattern (built once from snowTexCanvas)
+  let snowPattern = null;
+
   function drawFallenSnowPile(c, now) {
     if (!pile || !pile.length) return;
+    if (!snowPattern) {
+      snowPattern = c.createPattern(snowTexCanvas, 'repeat');
+    }
 
     c.save();
-    // Create smooth curved snowbank path
+
+    // Soft ambient fluffy shadow layer just BEHIND crest so drifts look piled high, not flat ice
+    c.beginPath();
+    c.moveTo(0, H);
+    for (let i = 0; i < pile.length; i++) {
+      const px = i * PILE_STEP;
+      const py = H - pile[i] - 5;
+      if (i === 0) c.lineTo(px, py);
+      else {
+        const prevX = (i - 1) * PILE_STEP;
+        const prevY = H - pile[i - 1] - 5;
+        c.quadraticCurveTo(prevX, prevY, (prevX + px) * 0.5, (prevY + py) * 0.5);
+      }
+    }
+    c.lineTo(W, H - pile[pile.length - 1] - 5);
+    c.lineTo(W, H);
+    c.closePath();
+    const backMist = c.createLinearGradient(0, H - 190, 0, H - 100);
+    backMist.addColorStop(0, 'rgba(232, 240, 252, 0.34)');
+    backMist.addColorStop(1, 'rgba(180, 198, 224, 0)');
+    c.fillStyle = backMist;
+    c.fill();
+
+    // Main undulating powdery snowbank path
     c.beginPath();
     c.moveTo(0, H);
     for (let i = 0; i < pile.length; i++) {
@@ -684,54 +831,98 @@
     c.lineTo(W, H);
     c.closePath();
 
-    // Seamlessly feathered cool-silver moonlit snow blending naturally into bg-winter.jpg meadow!
-    const maxH = Math.max(90, ...pile);
-    const grad = c.createLinearGradient(0, H - maxH - 12, 0, H);
-    grad.addColorStop(0, 'rgba(210, 224, 242, 0.56)');
-    grad.addColorStop(0.18, 'rgba(182, 198, 220, 0.36)');
-    grad.addColorStop(0.55, 'rgba(130, 148, 178, 0.16)');
-    grad.addColorStop(1, 'rgba(92, 112, 144, 0.08)');
-    c.fillStyle = grad;
-    c.fill();
+    // Clip and paint real grainy powder snow texture (no flat plastic/ice sheet!)
+    c.save();
+    c.clip();
 
-    // Soft moonlit crest rim along top edge of freshly accumulated snow
-    c.beginPath();
-    for (let i = 0; i < pile.length; i++) {
-      const px = i * PILE_STEP;
-      const py = H - pile[i];
-      if (i === 0) c.moveTo(px, py);
-      else c.lineTo(px, py);
+    // Textured powder base
+    c.fillStyle = snowPattern || '#dce6f4';
+    c.globalAlpha = 0.72;
+    c.fillRect(0, 0, W, H);
+    c.globalAlpha = 1;
+
+    // Sculpted cool-white moonlight shading + soft blue powder hollows fading into photo meadow
+    const maxH = Math.max(120, ...pile);
+    const shade = c.createLinearGradient(0, H - maxH - 6, 0, H);
+    shade.addColorStop(0, 'rgba(246, 250, 255, 0.86)');   // Bright fresh powder crest
+    shade.addColorStop(0.16, 'rgba(218, 229, 244, 0.66)'); // Fluffy mid-drift
+    shade.addColorStop(0.42, 'rgba(164, 182, 210, 0.42)'); // Soft moonlit blue powder
+    shade.addColorStop(0.85, 'rgba(116, 136, 168, 0.24)'); // Deep blend into real photo snow
+    shade.addColorStop(1, 'rgba(92, 112, 146, 0.20)');
+    c.fillStyle = shade;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle soft rounded powder mounds scattered along the fresh drift surface
+    for (let i = 0; i < pile.length; i += 18) {
+      const mx = i * PILE_STEP;
+      const my = H - pile[i] + 10 + (i % 5) * 4;
+      const mr = 24 + (i % 3) * 14;
+      const mg = c.createRadialGradient(mx + 4, my - 5, 2, mx, my, mr);
+      mg.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
+      mg.addColorStop(0.55, 'rgba(210, 224, 244, 0.14)');
+      mg.addColorStop(1, 'rgba(130, 150, 182, 0)');
+      c.fillStyle = mg;
+      c.beginPath();
+      c.ellipse(mx, my, mr * 1.4, mr * 0.42, 0, 0, Math.PI * 2);
+      c.fill();
     }
-    c.strokeStyle = 'rgba(244, 250, 255, 0.42)';
-    c.lineWidth = 2;
-    c.stroke();
 
-    // Subtle secondary drift highlight just below crest for 3D depth
-    c.beginPath();
-    for (let i = 0; i < pile.length; i++) {
-      const px = i * PILE_STEP;
-      const py = H - pile[i] + 10 + Math.sin(i * 0.08) * 3;
-      if (i === 0) c.moveTo(px, py);
-      else c.lineTo(px, py);
-    }
-    c.strokeStyle = 'rgba(116, 136, 168, 0.16)';
-    c.lineWidth = 4;
-    c.stroke();
-
-    // Subtle crystalline glints across fallen snow surface
-    for (let i = 4; i < pile.length; i += 14) {
-      const glint = Math.pow(0.5 + 0.5 * Math.sin(now * 0.0014 + i * 1.9), 12);
-      if (glint > 0.35) {
-        const px = i * PILE_STEP;
-        const py = H - pile[i] + 4 + ((i * 7) % 18);
-        c.fillStyle = `rgba(255, 255, 255, ${glint * 0.78})`;
+    // Real visible fallen snowflakes & tiny powder clumps resting ON the snow!
+    for (let i = 0; i < surfaceFlakes.length; i++) {
+      const sf = surfaceFlakes[i];
+      const gy = getGroundY(sf.x);
+      const fy = gy + sf.depthOff;
+      if (fy > H) continue;
+      const twinkle = 0.72 + 0.28 * Math.sin(now * 0.0022 + sf.twinklePhase);
+      if (sf.isCrystal && flakeSprites.length) {
+        c.save();
+        c.translate(sf.x, fy);
+        c.rotate(sf.rot);
+        c.scale(1, 0.52); // foreshortened perspective lying flat on the snowy ground!
+        c.globalAlpha = sf.alpha * twinkle;
+        const s = sf.size * 2.4;
+        c.drawImage(flakeSprites[sf.sprite], -s / 2, -s / 2, s, s);
+        c.restore();
+      } else {
+        // Tiny fluffy snow clump speck sitting on ground
+        c.fillStyle = `rgba(248, 252, 255, ${sf.alpha * twinkle * 0.85})`;
         c.beginPath();
-        c.arc(px, py, 1.15, 0, Math.PI * 2);
+        c.ellipse(sf.x, fy, sf.size * 0.9, sf.size * 0.45, 0, 0, Math.PI * 2);
         c.fill();
       }
     }
 
-    // Subtle prompt glow along the snow when builder is open and balls remain
+    c.restore(); // end snowbank clip
+
+    // Soft puffy snowflake tufts right along the crest silhouette (breaks up any flat line!)
+    for (let i = 1; i < pile.length - 1; i += 3) {
+      const px = i * PILE_STEP;
+      const py = H - pile[i];
+      const tuftR = 2.6 + ((i * 13) % 7) * 0.52;
+      const tg = c.createRadialGradient(px + 0.5, py - 0.6, 0, px, py, tuftR);
+      tg.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+      tg.addColorStop(0.55, 'rgba(232, 242, 254, 0.34)');
+      tg.addColorStop(1, 'rgba(232, 242, 254, 0)');
+      c.fillStyle = tg;
+      c.beginPath();
+      c.arc(px, py, tuftR, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Crisp diamond sparkle glints across fresh snow surface
+    for (let i = 5; i < pile.length; i += 16) {
+      const glint = Math.pow(0.5 + 0.5 * Math.sin(now * 0.0018 + i * 2.1), 16);
+      if (glint > 0.32) {
+        const px = i * PILE_STEP;
+        const py = H - pile[i] + 5 + ((i * 7) % 24);
+        c.fillStyle = `rgba(255, 255, 255, ${glint * 0.92})`;
+        c.beginPath();
+        c.arc(px, py, 1.3, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    // Subtle warm prompt glow along the snow when builder is open and balls remain
     if (isBuilderOpen && snowman.balls.length < 3 && !activeRoll) {
       const pulse = 0.28 + 0.28 * Math.sin(now * 0.003);
       const guideY = getGroundY(W * 0.5) - 6;
@@ -1301,50 +1492,83 @@
     snowflakes.forEach(s => {
       s.y += s.vy * dt;
       s.x += (s.vx + wind * (0.35 + s.depth * 0.65) + Math.sin(now * 0.001 * s.swayFreq + s.phase) * s.swayAmp) * dt;
+      s.rot += s.rotSpeed * dt;
 
-      if (s.x < -12) s.x += W + 24;
-      if (s.x > W + 12) s.x -= W + 24;
+      if (s.x < -16) s.x += W + 32;
+      if (s.x > W + 16) s.x -= W + 32;
 
       // Check collision with finished snowman shoulders/hat for gentle dusting
       if (snowman.balls.length >= 3 && s.depth > 0.35) {
         const head = snowman.balls[2];
         if (Math.abs(s.x - head.x) < head.r * 1.15 && Math.abs(s.y - (head.y - head.r)) < 8) {
           snowman.hatSnowDust = Math.min(1, snowman.hatSnowDust + 0.006);
-          s.y = -10;
-          s.x = Math.random() * W;
+          spawnSnowPuff(s.x, s.y, 1, 0.35);
+          Object.assign(s, makeFlake(s.depth));
           return;
         }
       }
 
       const groundY = getGroundY(s.x);
       if (s.y >= groundY) {
-        depositSnow(s.x, 0.11 + s.depth * 0.22);
-        s.y = -8 - Math.random() * 28;
-        s.x = Math.random() * W;
+        depositSnow(s.x, 0.14 + s.depth * 0.28);
+        // Visibly land the snowflake onto the snowy ground!
+        if (Math.random() < 0.72) {
+          surfaceFlakes.push({
+            x: s.x,
+            depthOff: Math.random() * 20,
+            size: s.kind === 'crystal' ? Math.min(6.4, s.r * 0.65) : Math.max(1.8, s.r * 1.15),
+            sprite: s.sprite,
+            isCrystal: s.kind === 'crystal',
+            rot: s.rot,
+            alpha: 0.62 + Math.random() * 0.36,
+            twinklePhase: Math.random() * Math.PI * 2
+          });
+          if (surfaceFlakes.length > 260) {
+            surfaceFlakes.shift();
+          }
+          spawnSnowPuff(s.x, groundY, 1, 0.28);
+        }
+        Object.assign(s, makeFlake(s.depth));
+        return;
       }
 
-      // Soft crisp bokeh snowflake render
-      const rad = s.r * (s.depth > 0.78 ? 1.55 : 1.18);
-      const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, rad);
-      g.addColorStop(0, `rgba(255, 255, 255, ${s.alpha})`);
-      g.addColorStop(0.55, `rgba(232, 242, 255, ${s.alpha * 0.45})`);
-      g.addColorStop(1, 'rgba(232, 242, 255, 0)');
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(s.x, s.y, rad, 0, Math.PI * 2);
-      c.fill();
+      if (s.kind === 'crystal' && flakeSprites.length) {
+        c.save();
+        c.translate(s.x, s.y);
+        c.rotate(s.rot);
+        c.globalAlpha = s.alpha;
+        const drawSz = s.r * 2.15;
+        c.drawImage(flakeSprites[s.sprite], -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+        c.restore();
+      } else if (s.kind === 'bokeh') {
+        const rad = s.r * 1.7;
+        const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, rad);
+        g.addColorStop(0, `rgba(255, 255, 255, ${s.alpha * 0.75})`);
+        g.addColorStop(0.5, `rgba(230, 242, 255, ${s.alpha * 0.28})`);
+        g.addColorStop(1, 'rgba(230, 242, 255, 0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(s.x, s.y, rad, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        // Crisp fluffy powder flake
+        c.fillStyle = `rgba(248, 252, 255, ${s.alpha * 0.9})`;
+        c.beginPath();
+        c.arc(s.x, s.y, Math.max(0.9, s.r * 0.75), 0, Math.PI * 2);
+        c.fill();
+      }
     });
 
-    // Snow puffs from scooping/rolling
+    // Snow puffs from landing/scooping/rolling
     snowPuffs = snowPuffs.filter(p => p.life > 0);
     snowPuffs.forEach(p => {
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.07;
-      p.vx *= 0.96;
-      p.life -= 0.025;
+      p.vy += 0.06;
+      p.vx *= 0.95;
+      p.life -= 0.028;
       const a = Math.max(0, p.life / p.maxLife) * 0.85;
-      c.fillStyle = `rgba(244, 249, 255, ${a})`;
+      c.fillStyle = `rgba(246, 251, 255, ${a})`;
       c.beginPath();
       c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       c.fill();
@@ -1399,6 +1623,162 @@
     snowLevelText.textContent = `Qor qalinligi: ~${cm} sm`;
   }
 
+  // ---- Exact Mathematical Fourier Epicycles Animation for '2027' ONLY ----
+  const FOURIER_DURATION_MS = 6800; // synced cleanly with music.m4a drop around 7s!
+  let fourierStartTime = null;
+  let fourierDropFired = false;
+  let fourierW = 560;
+  let fourierH = 185;
+  const fourierTrails = (window.FOURIER_2027 || []).map(() => []);
+
+  function resizeFourier() {
+    if (!fourierCanvas || !fCtx) return;
+    const rect = fourierCanvas.parentElement.getBoundingClientRect();
+    fourierW = Math.max(260, Math.round(rect.width || Math.min(560, W * 0.92)));
+    fourierH = Math.max(100, Math.round(rect.height || 170));
+    fourierCanvas.width = Math.round(fourierW * DPR);
+    fourierCanvas.height = Math.round(fourierH * DPR);
+    fCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  function evalEpicycles(coeffs, t) {
+    let x = 0, y = 0;
+    const joints = [];
+    for (let i = 0; i < coeffs.length; i++) {
+      const [k, re, im] = coeffs[i];
+      const ang = 2 * Math.PI * k * t;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const dx = re * ca - im * sa;
+      const dy = re * sa + im * ca;
+      const px = x, py = y;
+      x += dx;
+      y += dy;
+      if (i > 0) {
+        joints.push({ px, py, x, y, r: Math.hypot(dx, dy) });
+      }
+    }
+    return { x, y, joints };
+  }
+
+  function drawFourier2027(now) {
+    if (!fourierCanvas || !fCtx || !giftOpened || !window.FOURIER_2027) return;
+    if (fourierStartTime === null) {
+      fourierStartTime = now;
+      resizeFourier();
+    }
+    const elapsed = now - fourierStartTime;
+    const t = Math.min(1, elapsed / FOURIER_DURATION_MS);
+    const fadeCircles = t < 1 ? 1 : Math.max(0, 1 - (elapsed - FOURIER_DURATION_MS) / 850);
+
+    // Fire euphoric celebratory burst right as '2027' finishes drawing (synced to music drop!)
+    if (t >= 1 && !fourierDropFired) {
+      fourierDropFired = true;
+      [0.24, 0.5, 0.76].forEach((xf, idx) => {
+        setTimeout(() => launchFirework(W * xf, H * (0.16 + (idx % 2) * 0.08)), idx * 140);
+      });
+    }
+
+    fCtx.clearRect(0, 0, fourierW, fourierH);
+
+    // Fit all 4 digits cleanly inside fourierCanvas box
+    const scale = Math.min(fourierW / 3.15, fourierH * 0.74);
+    const cx = fourierW * 0.5;
+    const cy = fourierH * 0.52;
+
+    const contours = window.FOURIER_2027;
+    const breath = t >= 1 ? (0.85 + 0.15 * Math.sin(now * 0.0028)) : 1;
+
+    // 1. Draw each contour's progressive Fourier trail
+    contours.forEach((item, idx) => {
+      const trail = fourierTrails[idx];
+      const maxSteps = 260;
+      const targetSteps = Math.floor(t * maxSteps);
+      while (trail.length <= targetSteps && trail.length <= maxSteps) {
+        const st = Math.min(1, trail.length / maxSteps);
+        const pt = evalEpicycles(item.coeffs, st);
+        trail.push([pt.x, pt.y]);
+      }
+
+      if (trail.length > 1) {
+        fCtx.save();
+        fCtx.strokeStyle = item.color;
+        fCtx.lineJoin = 'round';
+        fCtx.lineCap = 'round';
+
+        // Soft glowing outer halo
+        fCtx.shadowColor = item.color;
+        fCtx.shadowBlur = t >= 1 ? 14 * breath : 10;
+        fCtx.lineWidth = Math.max(2, scale * 0.025);
+        fCtx.beginPath();
+        for (let i = 0; i < trail.length; i++) {
+          const px = cx + trail[i][0] * scale;
+          const py = cy + trail[i][1] * scale;
+          if (i === 0) fCtx.moveTo(px, py);
+          else fCtx.lineTo(px, py);
+        }
+        if (t >= 1) fCtx.closePath();
+        fCtx.stroke();
+
+        // Crisp bright inner core stroke
+        fCtx.shadowBlur = 0;
+        fCtx.globalAlpha = 0.85;
+        fCtx.strokeStyle = '#ffffff';
+        fCtx.lineWidth = Math.max(0.8, scale * 0.007);
+        fCtx.stroke();
+        fCtx.restore();
+      }
+    });
+
+    // 2. Draw rotating Fourier epicycle circles & vector arms while tracing
+    if (fadeCircles > 0.01) {
+      fCtx.save();
+      contours.forEach((item) => {
+        const res = evalEpicycles(item.coeffs, t);
+        const col = item.color;
+
+        // Delicate rotating harmonic circles
+        fCtx.strokeStyle = col;
+        res.joints.forEach((j, ji) => {
+          const rad = j.r * scale;
+          if (rad < 1.2 || ji > 18) return;
+          fCtx.globalAlpha = fadeCircles * (ji < 5 ? 0.34 : 0.18);
+          fCtx.lineWidth = 0.9;
+          fCtx.beginPath();
+          fCtx.arc(cx + j.px * scale, cy + j.py * scale, rad, 0, Math.PI * 2);
+          fCtx.stroke();
+        });
+
+        // Vector chain arm connecting circle centers to glowing drawing tip
+        fCtx.globalAlpha = fadeCircles * 0.72;
+        fCtx.lineWidth = 1.15;
+        fCtx.strokeStyle = col === '#4de6e8' ? 'rgba(180,252,255,0.88)' : 'rgba(255,236,184,0.88)';
+        fCtx.beginPath();
+        let started = false;
+        res.joints.forEach((j) => {
+          const px = cx + j.px * scale, py = cy + j.py * scale;
+          const nx = cx + j.x * scale, ny = cy + j.y * scale;
+          if (!started) { fCtx.moveTo(px, py); started = true; }
+          fCtx.lineTo(nx, ny);
+        });
+        fCtx.stroke();
+
+        // Glowing spark pen tip!
+        const tx = cx + res.x * scale;
+        const ty = cy + res.y * scale;
+        const tg = fCtx.createRadialGradient(tx, ty, 0, tx, ty, 9);
+        tg.addColorStop(0, `rgba(255,255,255,${fadeCircles})`);
+        tg.addColorStop(0.4, col);
+        tg.addColorStop(1, 'rgba(255,255,255,0)');
+        fCtx.globalAlpha = fadeCircles;
+        fCtx.fillStyle = tg;
+        fCtx.beginPath();
+        fCtx.arc(tx, ty, 9, 0, Math.PI * 2);
+        fCtx.fill();
+      });
+      fCtx.restore();
+    }
+  }
+
   // ---- Main Render Loop ----
   let lastTime = performance.now();
   function frame(now) {
@@ -1414,6 +1794,7 @@
     drawSnowman(ctx, now);
     drawActiveRoll(ctx);
     drawSnowflakesAndPuffs(ctx, dt, now);
+    drawFourier2027(now);
     updateSnowDepthChip(now);
 
     requestAnimationFrame(frame);
@@ -1480,6 +1861,22 @@
     musicOnIcon.hidden = !enabled;
     musicOffIcon.hidden = enabled;
     clearTimeout(melodyTimer);
+
+    if (bgMusic) {
+      if (enabled) {
+        bgMusic.volume = 0.78;
+        const p = bgMusic.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // Fallback to gentle Web Audio melody if audio file fails/blocks
+            scheduleMelody();
+          });
+        }
+      } else {
+        bgMusic.pause();
+      }
+      return;
+    }
     if (enabled) {
       scheduleMelody();
     }
@@ -1494,6 +1891,9 @@
     if (giftOpened) return;
     giftOpened = true;
     giftBtn.classList.add('opening');
+    if (bgMusic) {
+      try { bgMusic.currentTime = 0; } catch {}
+    }
     setMusic(true);
 
     // Elegant burst right above the box
@@ -1503,13 +1903,15 @@
     setTimeout(() => {
       introView.hidden = true;
       greetingView.hidden = false;
+      fourierStartTime = null;
+      fourierDropFired = false;
+      fourierTrails.forEach(tr => { tr.length = 0; });
+      resizeFourier();
 
-      // Choreographed classy champagne fireworks
-      [0, 320, 720, 1250].forEach(delay => {
-        setTimeout(() => {
-          launchFirework(W * (0.2 + Math.random() * 0.6), H * (0.14 + Math.random() * 0.28));
-        }, delay);
-      });
+      // Gentle ambient fireworks during buildup (big drop fires at t=1.0!)
+      setTimeout(() => {
+        launchFirework(W * 0.22, H * 0.20);
+      }, 600);
 
       fireworkInterval = setInterval(() => {
         if (!document.hidden && sparks.length < 260) {
@@ -1525,7 +1927,7 @@
         greetingTextEl.textContent = msg.slice(0, ++i);
         if (i >= msg.length) clearInterval(typer);
       }, 36);
-    }, 520);
+    }, 320);
   }
   giftBtn.addEventListener('click', openGift);
 
