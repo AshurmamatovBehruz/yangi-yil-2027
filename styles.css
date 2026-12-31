@@ -287,17 +287,19 @@ html, body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.year-badge {
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: clamp(74px, 15vw, 136px);
-  line-height: 0.9;
-  letter-spacing: 0.06em;
-  background: linear-gradient(180deg, #fff5d8 0%, #f0ca7b 46%, #bf8c34 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 8px 26px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(240, 194, 102, 0.28));
+.fourier-wrap {
+  width: min(560px, 92vw);
+  height: clamp(120px, 21vw, 185px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: -4px;
+}
+
+.fourier-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .greeting-heading {
