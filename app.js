@@ -1532,19 +1532,40 @@
         return;
       }
 
+      // Compute soft snow-clear zone around greeting card so flakes never obscure text or '2027'
+      let flakeFade = 1;
+      if (giftOpened && !greetingView.hidden) {
+        const card = greetingView.querySelector('.greeting-card');
+        if (card) {
+          const r = card.getBoundingClientRect();
+          const padX = 28;
+          const padY = 18;
+          const dx = Math.max(r.left - padX - s.x, 0, s.x - (r.right + padX));
+          const dy = Math.max(r.top - padY - s.y, 0, s.y - (r.bottom + padY));
+          const dist = Math.hypot(dx, dy);
+          if (dist < 42) {
+            flakeFade = (dist / 42) * 0.08;
+          }
+        }
+      }
+      const effAlpha = s.alpha * flakeFade;
+      if (effAlpha < 0.02) {
+        return;
+      }
+
       if (s.kind === 'crystal' && flakeSprites.length) {
         c.save();
         c.translate(s.x, s.y);
         c.rotate(s.rot);
-        c.globalAlpha = s.alpha;
+        c.globalAlpha = effAlpha;
         const drawSz = s.r * 2.15;
         c.drawImage(flakeSprites[s.sprite], -drawSz / 2, -drawSz / 2, drawSz, drawSz);
         c.restore();
       } else if (s.kind === 'bokeh') {
         const rad = s.r * 1.7;
         const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, rad);
-        g.addColorStop(0, `rgba(255, 255, 255, ${s.alpha * 0.75})`);
-        g.addColorStop(0.5, `rgba(230, 242, 255, ${s.alpha * 0.28})`);
+        g.addColorStop(0, `rgba(255, 255, 255, ${effAlpha * 0.75})`);
+        g.addColorStop(0.5, `rgba(230, 242, 255, ${effAlpha * 0.28})`);
         g.addColorStop(1, 'rgba(230, 242, 255, 0)');
         c.fillStyle = g;
         c.beginPath();
@@ -1552,7 +1573,7 @@
         c.fill();
       } else {
         // Crisp fluffy powder flake
-        c.fillStyle = `rgba(248, 252, 255, ${s.alpha * 0.9})`;
+        c.fillStyle = `rgba(248, 252, 255, ${effAlpha * 0.9})`;
         c.beginPath();
         c.arc(s.x, s.y, Math.max(0.9, s.r * 0.75), 0, Math.PI * 2);
         c.fill();
@@ -1610,10 +1631,10 @@
     c.restore();
   }
 
-  // ---- Snow Depth Chip Updater ----
+  // ---- Snow Depth Chip Updater (no-op if chip removed) ----
   let lastChipUpdate = 0;
   function updateSnowDepthChip(now) {
-    if (now - lastChipUpdate < 900) return;
+    if (!snowLevelText || now - lastChipUpdate < 900) return;
     lastChipUpdate = now;
     if (!pile || !pile.length) return;
     let sum = 0;
@@ -2048,7 +2069,7 @@
 
       oc.font = `italic 500 ${Math.round(Math.min(W * 0.032, 20))}px Georgia, serif`;
       oc.fillStyle = 'rgba(240, 202, 123, 0.92)';
-      const sign = personName ? `${personName} uchun — Behruzdan` : '— Behruzdan';
+      const sign = personName ? `${personName} uchun, Behruzdan` : 'Behruzdan';
       oc.fillText(sign, W / 2, Math.max(175, H * 0.18 + 76));
 
       const url = out.toDataURL('image/png');
